@@ -35,7 +35,7 @@ jobs:
               echo "{}" > ~/Projects/web/package.json
               find ~ -exec touch -h -d "60 days ago" {} +'
             echo "===== $side ====="
-            sudo -u mole -H env TERM=xterm bash -c "cd $src; echo HOME=\$HOME; ./mo clean --dry-run </dev/null; ./mo purge --dry-run </dev/null; ./mo uninstall --yes io.github.flattool.Warehouse </dev/null; echo uninstall_exit=\$?" 2>&1 | tee /tmp/$side.log
+            sudo -u mole env -i HOME=/var/home/mole USER=mole PATH=/usr/local/bin:/usr/bin:/bin TERM=xterm bash -c "cd $src; echo HOME=\$HOME; ./mo clean --dry-run </dev/null; ./mo purge --dry-run </dev/null; ./mo uninstall --yes io.github.flattool.Warehouse </dev/null; echo uninstall_exit=\$?" 2>&1 | tee /tmp/$side.log
             if sudo test -e /var/home/mole/.var/app/io.github.flattool.Warehouse; then echo "$side: leftover still there"; else echo "$side: leftover trashed"; fi | tee -a /tmp/$side.log
           done
           grep -q 'before: leftover still there' /tmp/before.log

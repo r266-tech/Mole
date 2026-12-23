@@ -18,6 +18,7 @@ jobs:
       - name: Before and after, as a user whose home is under /var/home
         run: |
           set -uo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq flatpak > /dev/null
           sudo mkdir -p /var/home
           sudo useradd -m -d /var/home/mole -s /bin/bash mole
           for side in before after; do
@@ -28,11 +29,11 @@ jobs:
             sudo rm -rf /var/home/mole && sudo install -d -o mole -g mole /var/home/mole
             sudo chown -R mole "$src"
             sudo -u mole -H bash -c '
-              mkdir -p ~/.cache/pip/http ~/.var/app/io.github.flattool.Warehouse/data ~/Projects/web/node_modules
+              mkdir -p ~/.cache/pip/http ~/.var/app/io.github.flattool.Warehouse/data ~/Projects/web/target
               head -c 2000000 /dev/urandom > ~/.cache/pip/http/blob
               head -c 2000000 /dev/urandom > ~/.var/app/io.github.flattool.Warehouse/data/blob
-              head -c 2000000 /dev/urandom > ~/Projects/web/node_modules/blob
-              echo "{}" > ~/Projects/web/package.json
+              head -c 2000000 /dev/urandom > ~/Projects/web/target/blob
+              echo "[package]" > ~/Projects/web/Cargo.toml
               find ~ -exec touch -h -d "60 days ago" {} +'
             echo "===== $side ====="
             sudo -u mole env -i HOME=/var/home/mole USER=mole PATH=/usr/local/bin:/usr/bin:/bin TERM=xterm bash -c "cd $src; echo HOME=\$HOME; ./mo clean --dry-run </dev/null; ./mo purge --dry-run </dev/null; ./mo uninstall --yes io.github.flattool.Warehouse </dev/null; echo uninstall_exit=\$?" 2>&1 | tee /tmp/$side.log

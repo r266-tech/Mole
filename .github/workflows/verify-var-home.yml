@@ -1,0 +1,42 @@
+name: verify-var-home
+on:
+  push:
+    branches: [codex/verify-var-home]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Before and after, as a user whose home is under /var/home
+        run: |
+          set -uo pipefail
+          sudo mkdir -p /var/home
+          sudo useradd -m -d /var/home/mole -s /bin/bash mole
+          for side in before after; do
+            src=/tmp/$side
+            if [ "$side" = before ]; then ref=fb7c4356df9be00f62dcaf6a5d9a13b73f5d56a5; else ref=HEAD; fi
+            git worktree add -q --detach "$src" "$ref"
+            (cd "$src" && make build > /dev/null)
+            sudo rm -rf /var/home/mole && sudo install -d -o mole -g mole /var/home/mole
+            sudo chown -R mole "$src"
+            sudo -u mole -H bash -c '
+              mkdir -p ~/.cache/pip/http ~/.var/app/io.github.flattool.Warehouse/data ~/Projects/web/node_modules
+              head -c 2000000 /dev/urandom > ~/.cache/pip/http/blob
+              head -c 2000000 /dev/urandom > ~/.var/app/io.github.flattool.Warehouse/data/blob
+              head -c 2000000 /dev/urandom > ~/Projects/web/node_modules/blob
+              echo "{}" > ~/Projects/web/package.json
+              find ~ -exec touch -h -d "60 days ago" {} +'
+            echo "===== $side ====="
+            sudo -u mole -H env TERM=xterm bash -c "cd $src; echo HOME=\$HOME; ./mo clean --dry-run </dev/null; ./mo purge --dry-run </dev/null; ./mo uninstall --yes io.github.flattool.Warehouse </dev/null; echo uninstall_exit=\$?" 2>&1 | tee /tmp/$side.log
+            if sudo test -e /var/home/mole/.var/app/io.github.flattool.Warehouse; then echo "$side: leftover still there"; else echo "$side: leftover trashed"; fi | tee -a /tmp/$side.log
+          done
+          grep -q 'before: leftover still there' /tmp/before.log
+          grep -q 'after: leftover trashed' /tmp/after.log
